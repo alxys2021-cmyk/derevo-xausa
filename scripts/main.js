@@ -3,44 +3,30 @@ import { world, system, ItemStack } from "@minecraft/server";
 // ==================== НАСТРОЙКИ ====================
 const LOCK_TIME_MS = 120 * 1000;
 const VANISH_TIME_MS = 120 * 1000;
-
 const activeTrees = new Map();
 
-// ==================== ~70 САМЫХ ЦЕННЫХ ПРЕДМЕТОВ ====================
+// ==================== ~70 ЦЕННЫХ ПРЕДМЕТОВ ====================
 const SHULKER_LOOT = [
-  // --- Незерит и снаряжение (13) ---
   "minecraft:netherite_ingot", "minecraft:netherite_block", "minecraft:netherite_scrap",
   "minecraft:ancient_debris", "minecraft:netherite_sword", "minecraft:netherite_pickaxe",
   "minecraft:netherite_axe", "minecraft:netherite_shovel", "minecraft:netherite_hoe",
   "minecraft:netherite_helmet", "minecraft:netherite_chestplate", "minecraft:netherite_leggings",
   "minecraft:netherite_boots",
-  
-  // --- Алмаз и броня/инструменты (12) ---
   "minecraft:diamond_block", "minecraft:diamond", "minecraft:diamond_sword",
   "minecraft:diamond_pickaxe", "minecraft:diamond_axe", "minecraft:diamond_shovel",
   "minecraft:diamond_hoe", "minecraft:diamond_helmet", "minecraft:diamond_chestplate",
   "minecraft:diamond_leggings", "minecraft:diamond_boots", "minecraft:diamond_horse_armor",
-  
-  // --- Изумруд (2) ---
   "minecraft:emerald_block", "minecraft:emerald",
-  
-  // --- Золото/железо/медь (8) ---
   "minecraft:gold_block", "minecraft:gold_ingot", "minecraft:golden_apple",
   "minecraft:enchanted_golden_apple", "minecraft:iron_block", "minecraft:iron_ingot",
   "minecraft:copper_block", "minecraft:copper_ingot",
-  
-  // --- Уникальные/редкие (15) ---
   "minecraft:nether_star", "minecraft:elytra", "minecraft:dragon_egg", "minecraft:dragon_breath",
   "minecraft:beacon", "minecraft:conduit", "minecraft:totem_of_undying", "minecraft:shulker_box",
   "minecraft:end_crystal", "minecraft:trident", "minecraft:enchanted_book", "minecraft:heart_of_the_sea",
   "minecraft:nautilus_shell", "minecraft:shulker_shell", "minecraft:ghast_tear",
-  
-  // --- Руды и минералы (10) ---
   "minecraft:lapis_block", "minecraft:redstone_block", "minecraft:quartz_block",
   "minecraft:amethyst_block", "minecraft:echo_shard", "minecraft:blaze_rod",
   "minecraft:ender_pearl", "minecraft:ender_eye", "minecraft:magma_cream", "minecraft:phantom_membrane",
-  
-  // --- Ценные блоки (8) ---
   "minecraft:ender_chest", "minecraft:obsidian", "minecraft:crying_obsidian", "minecraft:glowstone",
   "minecraft:sea_lantern", "minecraft:end_stone", "minecraft:end_portal_frame", "minecraft:enchanting_table"
 ];
@@ -49,20 +35,20 @@ function getRandomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-// ==================== ПРИВЕТСТВИЕ ====================
+// ==================== 1. ПРИВЕТСТВИЕ ====================
 world.afterEvents.playerSpawn.subscribe((eventData) => {
   if (eventData.initialSpawn) {
     eventData.player.sendMessage("§a[Система] Мод «Дерево Хаоса» загружен!");
-    eventData.player.sendMessage("§eКрафт: 3 незеритовых слитка, 1 маяк, 2 шалкера, 3 золота → поставь любой блок.");
-    eventData.player.sendMessage("§eПоставь полученный маяк, чтобы вырастить дерево.");
+    eventData.player.sendMessage("§eКрафт: положи в инвентарь 3 незеритовых слитка, 1 маяк, 2 шалкера, 3 золота и поставь ЛЮБОЙ блок.");
   }
 });
 
-// ==================== КРАФТ ====================
+// ==================== 2. КРАФТ ПРИ ПОСТАНОВКЕ ЛЮБОГО БЛОКА ====================
 world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
   const player = eventData.player;
   const block = eventData.block;
 
+  // Если игрок ставит маяк — это активация дерева, пропускаем крафт
   if (block.typeId === "minecraft:beacon") return;
 
   const inv = player.getComponent("inventory").container;
@@ -92,7 +78,7 @@ world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
 
     try {
       inv.addItem(beaconItem);
-      player.sendMessage("§a[Крафт] Успешно! Ты получил «Вызов Хаоса Дерева».");
+      player.sendMessage("§a[Крафт] Успешно! Ты получил «Вызов Хаоса Дерева». Поставь его на землю.");
     } catch (e) {
       player.dimension.spawnItem(beaconItem, player.location);
       player.sendMessage("§cИнвентарь полон, предмет выпал на землю.");
@@ -100,39 +86,44 @@ world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
   }
 });
 
-// ==================== АКТИВАЦИЯ ====================
+// ==================== 3. АКТИВАЦИЯ ДЕРЕВА (ПОСТАНОВКА МАЯКА) ====================
 world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
   const player = eventData.player;
   const block = eventData.block;
+
+  if (block.typeId !== "minecraft:beacon") return;
+
+  // Получаем предмет, который был в руке
   const item = player.getComponent("inventory").container.getItem(player.selectedSlotIndex);
-
-  if (block.typeId !== "minecraft:beacon" || !item) return;
-
   let lore = [];
-  try { lore = item.getLore() || []; } catch (e) {}
-  if (!lore.some(line => line.includes("crafted_chaos_tree"))) return;
-
-  const inv = player.getComponent("inventory").container;
-  const slot = player.selectedSlotIndex;
-
-  const currentItem = inv.getItem(slot);
-  if (currentItem) {
-    if (currentItem.amount > 1) {
-      currentItem.amount -= 1;
-      inv.setItem(slot, currentItem);
-    } else {
-      inv.setItem(slot, undefined);
-    }
+  if (item) {
+    try { lore = item.getLore() || []; } catch (e) {}
   }
 
+  // Проверяем метку (она могла остаться в лоре или на самом блоке)
+  const isCrafted = lore.some(line => line.includes("crafted_chaos_tree"));
+
+  if (!isCrafted) return;
+
+  // Убираем блок маяка с земли и 1 предмет из инвентаря (защита от дюпа)
   block.setType("minecraft:air");
+  const inv = player.getComponent("inventory").container;
+  const slot = player.selectedSlotIndex;
+  const cur = inv.getItem(slot);
+  if (cur) {
+    if (cur.amount > 1) { cur.amount -= 1; inv.setItem(slot, cur); }
+    else inv.setItem(slot, undefined);
+  }
+
   system.run(() => spawnChaosTree({ x: block.x, y: block.y, z: block.z }));
 });
 
+// ==================== СПАВН ДЕРЕВА ====================
 function spawnChaosTree(location) {
   const overworld = world.getDimension("overworld");
   const { x, y, z } = location;
 
+  // Строим дерево
   for (let dy = 0; dy < 4; dy++) {
     const log = overworld.getBlock({ x, y: y + dy, z });
     if (log) log.setType("minecraft:oak_log");
@@ -146,6 +137,7 @@ function spawnChaosTree(location) {
     }
   }
 
+  // 4 шалкера вокруг
   const offsets = [
     { dx: 2, dz: 0 }, { dx: -2, dz: 0 }, { dx: 0, dz: 2 }, { dx: 0, dz: -2 }
   ];
