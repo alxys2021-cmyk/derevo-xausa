@@ -39,17 +39,12 @@ function getRandomInt(min, max) {
 world.afterEvents.playerSpawn.subscribe((eventData) => {
   if (eventData.initialSpawn) {
     eventData.player.sendMessage("§a[Система] Мод «Дерево Хаоса» загружен!");
-    eventData.player.sendMessage("§eКрафт: 3 незеритовых слитка, 1 маяк, 2 шалкера, 3 золота → поставь любой блок.");
+    eventData.player.sendMessage("§eКрафт: положи 3 незеритовых слитка, 1 маяк, 2 шалкера, 3 золота и поставь ЛЮБОЙ блок (или используй предмет).");
   }
 });
 
-// ==================== 2. КРАФТ ПРИ ПОСТАНОВКЕ ЛЮБОГО БЛОКА ====================
-world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
-  const player = eventData.player;
-  const block = eventData.block;
-
-  if (block.typeId === "minecraft:beacon") return;
-
+// ==================== 2. КРАФТ (ОБЩАЯ ФУНКЦИЯ) ====================
+function tryCraftChaosTree(player) {
   const inv = player.getComponent("inventory").container;
   let netherite = 0, beacon = 0, shulker = 0, gold = 0;
 
@@ -61,6 +56,9 @@ world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
     if (it.typeId === "minecraft:shulker_box") shulker += it.amount;
     if (it.typeId === "minecraft:gold_ingot") gold += it.amount;
   }
+
+  // Дебаг (всегда пишем, что видит скрипт)
+  player.sendMessage(`§7[Дебаг] Незерит: ${netherite}, Маяк: ${beacon}, Шалкер: ${shulker}, Золото: ${gold}`);
 
   if (netherite >= 3 && beacon >= 1 && shulker >= 2 && gold >= 3) {
     removeItemById(inv, "minecraft:netherite_ingot", 3);
@@ -83,9 +81,29 @@ world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
       player.sendMessage("§cИнвентарь полон, предмет выпал на землю.");
     }
   }
+}
+
+// ==================== 3. ТРИГГЕР ПРИ ПОСТАНОВКЕ БЛОКА ====================
+world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
+  const player = eventData.player;
+  const block = eventData.block;
+
+  // Если ставится маяк — это активация, а не крафт
+  if (block.typeId === "minecraft:beacon") return;
+
+  tryCraftChaosTree(player);
 });
 
-// ==================== 3. АКТИВАЦИЯ ДЕРЕВА (ПОСТАНОВКА МАЯКА) ====================
+// ==================== 4. ТРИГГЕР ПРИ ИСПОЛЬЗОВАНИИ ПРЕДМЕТА (ПКМ) ====================
+world.afterEvents.itemUse.subscribe((eventData) => {
+  const player = eventData.source;
+  // При использовании любого предмета тоже пробуем крафт (кроме маяка)
+  if (eventData.itemStack && eventData.itemStack.typeId !== "minecraft:beacon") {
+    tryCraftChaosTree(player);
+  }
+});
+
+// ==================== 5. АКТИВАЦИЯ ДЕРЕВА (ПОСТАНОВКА МАЯКА) ====================
 world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
   const player = eventData.player;
   const block = eventData.block;
@@ -98,15 +116,9 @@ world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
   let lore = [];
   try { lore = item.getLore() || []; } catch (e) {}
 
-  // Строгая проверка: и имя, и метка в лоре
   const isCrafted = (item.nameTag === "§6Вызов Хаоса Дерева") && lore.some(line => line.includes("crafted_chaos_tree"));
+  if (!isCrafted) return;
 
-  if (!isCrafted) {
-    // Обычный маяк — игнорируем
-    return;
-  }
-
-  // Убираем блок с земли и 1 предмет из инвентаря
   block.setType("minecraft:air");
   const inv = player.getComponent("inventory").container;
   const slot = player.selectedSlotIndex;
@@ -124,7 +136,6 @@ function spawnChaosTree(location) {
   const overworld = world.getDimension("overworld");
   const { x, y, z } = location;
 
-  // Дерево
   for (let dy = 0; dy < 4; dy++) {
     const log = overworld.getBlock({ x, y: y + dy, z });
     if (log) log.setType("minecraft:oak_log");
@@ -138,7 +149,6 @@ function spawnChaosTree(location) {
     }
   }
 
-  // 4 шалкера вокруг
   const offsets = [
     { dx: 2, dz: 0 }, { dx: -2, dz: 0 }, { dx: 0, dz: 2 }, { dx: 0, dz: -2 }
   ];
