@@ -39,7 +39,7 @@ function getRandomInt(min, max) {
 world.afterEvents.playerSpawn.subscribe((eventData) => {
   if (eventData.initialSpawn) {
     eventData.player.sendMessage("§a[Система] Мод «Дерево Хаоса» загружен!");
-    eventData.player.sendMessage("§eКрафт: положи в инвентарь 3 незеритовых слитка, 1 маяк, 2 шалкера, 3 золота и поставь ЛЮБОЙ блок.");
+    eventData.player.sendMessage("§eКрафт: 3 незеритовых слитка, 1 маяк, 2 шалкера, 3 золота → поставь любой блок.");
   }
 });
 
@@ -48,7 +48,6 @@ world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
   const player = eventData.player;
   const block = eventData.block;
 
-  // Если игрок ставит маяк — это активация дерева, пропускаем крафт
   if (block.typeId === "minecraft:beacon") return;
 
   const inv = player.getComponent("inventory").container;
@@ -78,7 +77,7 @@ world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
 
     try {
       inv.addItem(beaconItem);
-      player.sendMessage("§a[Крафт] Успешно! Ты получил «Вызов Хаоса Дерева». Поставь его на землю.");
+      player.sendMessage("§a[Крафт] Успешно! Ты получил «Вызов Хаоса Дерева».");
     } catch (e) {
       player.dimension.spawnItem(beaconItem, player.location);
       player.sendMessage("§cИнвентарь полон, предмет выпал на землю.");
@@ -93,19 +92,21 @@ world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
 
   if (block.typeId !== "minecraft:beacon") return;
 
-  // Получаем предмет, который был в руке
   const item = player.getComponent("inventory").container.getItem(player.selectedSlotIndex);
+  if (!item) return;
+
   let lore = [];
-  if (item) {
-    try { lore = item.getLore() || []; } catch (e) {}
+  try { lore = item.getLore() || []; } catch (e) {}
+
+  // Строгая проверка: и имя, и метка в лоре
+  const isCrafted = (item.nameTag === "§6Вызов Хаоса Дерева") && lore.some(line => line.includes("crafted_chaos_tree"));
+
+  if (!isCrafted) {
+    // Обычный маяк — игнорируем
+    return;
   }
 
-  // Проверяем метку (она могла остаться в лоре или на самом блоке)
-  const isCrafted = lore.some(line => line.includes("crafted_chaos_tree"));
-
-  if (!isCrafted) return;
-
-  // Убираем блок маяка с земли и 1 предмет из инвентаря (защита от дюпа)
+  // Убираем блок с земли и 1 предмет из инвентаря
   block.setType("minecraft:air");
   const inv = player.getComponent("inventory").container;
   const slot = player.selectedSlotIndex;
@@ -123,7 +124,7 @@ function spawnChaosTree(location) {
   const overworld = world.getDimension("overworld");
   const { x, y, z } = location;
 
-  // Строим дерево
+  // Дерево
   for (let dy = 0; dy < 4; dy++) {
     const log = overworld.getBlock({ x, y: y + dy, z });
     if (log) log.setType("minecraft:oak_log");
