@@ -39,31 +39,31 @@ function getRandomInt(min, max) {
 world.afterEvents.playerSpawn.subscribe((eventData) => {
   if (eventData.initialSpawn) {
     eventData.player.sendMessage("§a[Система] Мод «Дерево Хаоса» загружен!");
-    eventData.player.sendMessage("§eКрафт: положи 3 незеритовых слитка, 1 маяк, 2 шалкера, 3 золота и поставь ЛЮБОЙ блок (или используй предмет).");
+    eventData.player.sendMessage("§eКрафт: положи 3 незеритовых слитка, 1 маяк, 2 алмаза, 3 золота и поставь ЛЮБОЙ блок.");
   }
 });
 
 // ==================== 2. КРАФТ (ОБЩАЯ ФУНКЦИЯ) ====================
 function tryCraftChaosTree(player) {
   const inv = player.getComponent("inventory").container;
-  let netherite = 0, beacon = 0, shulker = 0, gold = 0;
+  let netherite = 0, beacon = 0, diamond = 0, gold = 0;
 
   for (let i = 0; i < inv.size; i++) {
     const it = inv.getItem(i);
     if (!it) continue;
     if (it.typeId === "minecraft:netherite_ingot") netherite += it.amount;
     if (it.typeId === "minecraft:beacon") beacon += it.amount;
-    if (it.typeId === "minecraft:shulker_box") shulker += it.amount;
+    if (it.typeId === "minecraft:diamond") diamond += it.amount;
     if (it.typeId === "minecraft:gold_ingot") gold += it.amount;
   }
 
-  // Дебаг (всегда пишем, что видит скрипт)
-  player.sendMessage(`§7[Дебаг] Незерит: ${netherite}, Маяк: ${beacon}, Шалкер: ${shulker}, Золото: ${gold}`);
+  // Дебаг
+  player.sendMessage(`§7[Дебаг] Незерит: ${netherite}, Маяк: ${beacon}, Алмаз: ${diamond}, Золото: ${gold}`);
 
-  if (netherite >= 3 && beacon >= 1 && shulker >= 2 && gold >= 3) {
+  if (netherite >= 3 && beacon >= 1 && diamond >= 2 && gold >= 3) {
     removeItemById(inv, "minecraft:netherite_ingot", 3);
     removeItemById(inv, "minecraft:beacon", 1);
-    removeItemById(inv, "minecraft:shulker_box", 2);
+    removeItemById(inv, "minecraft:diamond", 2);
     removeItemById(inv, "minecraft:gold_ingot", 3);
 
     const beaconItem = new ItemStack("minecraft:beacon", 1);
@@ -88,16 +88,14 @@ world.afterEvents.playerPlaceBlock.subscribe((eventData) => {
   const player = eventData.player;
   const block = eventData.block;
 
-  // Если ставится маяк — это активация, а не крафт
   if (block.typeId === "minecraft:beacon") return;
 
   tryCraftChaosTree(player);
 });
 
-// ==================== 4. ТРИГГЕР ПРИ ИСПОЛЬЗОВАНИИ ПРЕДМЕТА (ПКМ) ====================
+// ==================== 4. ТРИГГЕР ПРИ ИСПОЛЬЗОВАНИИ ПРЕДМЕТА ====================
 world.afterEvents.itemUse.subscribe((eventData) => {
   const player = eventData.source;
-  // При использовании любого предмета тоже пробуем крафт (кроме маяка)
   if (eventData.itemStack && eventData.itemStack.typeId !== "minecraft:beacon") {
     tryCraftChaosTree(player);
   }
@@ -136,6 +134,7 @@ function spawnChaosTree(location) {
   const overworld = world.getDimension("overworld");
   const { x, y, z } = location;
 
+  // Дерево
   for (let dy = 0; dy < 4; dy++) {
     const log = overworld.getBlock({ x, y: y + dy, z });
     if (log) log.setType("minecraft:oak_log");
@@ -149,6 +148,7 @@ function spawnChaosTree(location) {
     }
   }
 
+  // 4 шалкера вокруг
   const offsets = [
     { dx: 2, dz: 0 }, { dx: -2, dz: 0 }, { dx: 0, dz: 2 }, { dx: 0, dz: -2 }
   ];
